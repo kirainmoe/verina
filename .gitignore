@@ -15,3 +15,5 @@
 local.properties
 app/release
 /.worktrees/
+/web/node_modules/
+/web/dist/
