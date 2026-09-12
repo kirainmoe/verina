@@ -46,7 +46,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     init {
-        runCatching { connectivityManager.registerDefaultNetworkCallback(networkCallback) }
+        connectivityManager.registerDefaultNetworkCallback(networkCallback)
         viewModelScope.launch {
             combine(webControlPreferences.enabled, WebControlStatusStore.status) { enabled, status ->
                 enabled to status

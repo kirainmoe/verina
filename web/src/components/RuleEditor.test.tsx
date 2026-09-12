@@ -19,7 +19,7 @@ const rule: RuleDto = {
       url: 'https://example.test/hook',
       headers: '{}',
       body: null,
-      order: 0,
+      orderIndex: 0,
       actionConfig: '{}',
     },
   ],

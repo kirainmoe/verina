@@ -1,6 +1,7 @@
 package lv.aki.verina.web.http
 
 import java.io.Closeable
+import java.io.IOException
 import java.net.BindException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -17,19 +18,15 @@ data class BoundPort(val port: Int, val socket: ServerSocket) : Closeable {
 class PortSelector(
     private val startPort: Int = DEFAULT_START_PORT,
     private val endPort: Int = DEFAULT_END_PORT,
-    private val binder: (Int) -> ServerSocket = { port ->
-        ServerSocket().apply {
-            reuseAddress = true
-            bind(InetSocketAddress("0.0.0.0", port))
-        }
-    }
+    private val binder: (Int) -> ServerSocket = ::bindSocket
 ) {
-    fun select(): BoundPort {
+    fun select(shouldContinue: () -> Boolean = { true }): BoundPort {
         for (port in startPort..endPort) {
+            if (!shouldContinue()) throw PortSelectionCancelledException()
             try {
                 return BoundPort(port, binder(port))
-            } catch (_: BindException) {
-                // Continue to the next candidate only when the address is already occupied.
+            } catch (error: BindException) {
+                if (!error.isAddressInUse()) throw error
             }
         }
         throw PortRangeExhaustedException(startPort, endPort)
@@ -40,3 +37,22 @@ class PortSelector(
         const val DEFAULT_END_PORT = 65535
     }
 }
+
+class PortSelectionCancelledException : IOException("Port selection was cancelled")
+
+private fun bindSocket(port: Int): ServerSocket {
+    val socket = ServerSocket()
+    return try {
+        socket.reuseAddress = true
+        socket.bind(InetSocketAddress("0.0.0.0", port))
+        socket
+    } catch (error: Exception) {
+        runCatching { socket.close() }
+        throw error
+    }
+}
+
+private fun BindException.isAddressInUse(): Boolean =
+    generateSequence(this as Throwable?) { it.cause }
+        .map { "${it.javaClass.name} ${it.message}".lowercase() }
+        .any { "eaddrinuse" in it || "address already in use" in it }

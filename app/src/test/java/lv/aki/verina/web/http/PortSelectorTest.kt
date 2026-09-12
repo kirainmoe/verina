@@ -19,7 +19,7 @@ class PortSelectorTest {
         val attempted = mutableListOf<Int>()
         val selector = PortSelector(startPort = 3189, endPort = 3192) { port ->
             attempted += port
-            if (port < 3191) throw BindException("in use")
+            if (port < 3191) throw BindException("Address already in use")
             ServerSocket()
         }
 
@@ -41,14 +41,41 @@ class PortSelectorTest {
     }
 
     @Test
+    fun `does not scan past a non-conflict bind failure`() {
+        val attempted = mutableListOf<Int>()
+        val selector = PortSelector(startPort = 3189, endPort = 3192) { port ->
+            attempted += port
+            throw BindException("Permission denied")
+        }
+
+        val error = assertThrows(BindException::class.java) { selector.select() }
+
+        assertEquals("Permission denied", error.message)
+        assertEquals(listOf(3189), attempted)
+    }
+
+    @Test
     fun `reports when all candidate ports are occupied`() {
         val selector = PortSelector(startPort = 3189, endPort = 3190) {
-            throw BindException("in use")
+            throw BindException("Address already in use")
         }
 
         val error = assertThrows(PortRangeExhaustedException::class.java) { selector.select() }
 
         assertEquals(3189, error.startPort)
         assertEquals(3190, error.endPort)
+    }
+
+    @Test
+    fun `cancels an in-progress port scan`() {
+        var continueScan = true
+        val selector = PortSelector(startPort = 3189, endPort = 3192) {
+            continueScan = false
+            throw BindException("Address already in use")
+        }
+
+        assertThrows(PortSelectionCancelledException::class.java) {
+            selector.select { continueScan }
+        }
     }
 }

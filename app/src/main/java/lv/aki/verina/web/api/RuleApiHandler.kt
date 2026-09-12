@@ -109,11 +109,7 @@ class RuleApiHandler(
         if (host == "localhost") return true
         val octets = host.split('.').map { it.toIntOrNull() ?: return false }
         if (octets.size != 4 || octets.any { it !in 0..255 }) return false
-        return octets[0] == 10 ||
-            octets[0] == 127 ||
-            octets[0] == 169 && octets[1] == 254 ||
-            octets[0] == 192 && octets[1] == 168 ||
-            octets[0] == 172 && octets[1] in 16..31
+        return true
     }
 
     private fun hasTrustedOrigin(authority: String, origin: String?): Boolean {

@@ -74,6 +74,10 @@ class RuleApiHandlerTest {
     @Test
     fun `returns bad request for malformed json`() = runBlocking {
         assertEquals(400, handler.handle(request("POST", "/api/rules", "not json")).status)
+        assertEquals(
+            400,
+            handler.handle(request("POST", "/api/rules", """{"name":null}""")).status
+        )
     }
 
     @Test
@@ -106,6 +110,15 @@ class RuleApiHandlerTest {
 
         assertEquals(403, untrustedHost.status)
         assertEquals(403, crossOrigin.status)
+    }
+
+    @Test
+    fun `accepts numeric addresses outside private ipv4 ranges`() = runBlocking {
+        val response = handler.handle(
+            request("GET", "/api/rules", headers = mapOf("host" to "100.64.0.7:3189"))
+        )
+
+        assertEquals(200, response.status)
     }
 
     @Test

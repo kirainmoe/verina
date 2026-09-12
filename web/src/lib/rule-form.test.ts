@@ -40,7 +40,7 @@ describe('rule form helpers', () => {
     const added = addAction(initial)
     const removed = removeAction(added, 0)
 
-    expect(added.actions.map((action) => action.order)).toEqual([0, 1])
+    expect(added.actions.map((action) => action.orderIndex)).toEqual([0, 1])
     expect(removed.actions).toHaveLength(1)
     expect(removeAction(removed, 0)).toBe(removed)
   })
@@ -53,7 +53,7 @@ describe('rule form helpers', () => {
 
     expect(normalizeRuleInput(rule)).toMatchObject({
       name: 'Forward SMS',
-      actions: [{ url: 'https://example.test/hook', body: null, order: 0 }],
+      actions: [{ url: 'https://example.test/hook', body: null, orderIndex: 0 }],
     })
   })
 
@@ -69,7 +69,7 @@ describe('rule form helpers', () => {
       'https://example.test/second',
       'https://example.test/first',
     ])
-    expect(moved.actions.map((action) => action.order)).toEqual([0, 1])
+    expect(moved.actions.map((action) => action.orderIndex)).toEqual([0, 1])
     expect(moveAction(moved, 0, -1)).toBe(moved)
   })
 })

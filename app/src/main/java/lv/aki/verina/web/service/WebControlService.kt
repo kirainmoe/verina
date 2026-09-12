@@ -59,15 +59,15 @@ class WebControlService : Service() {
             }
             var newServer: WebControlServer? = null
             try {
-                val port = synchronized(serverLock) {
-                    if (destroyed) throw CancellationException("Service was destroyed")
-                    createServer().also {
-                        newServer = it
-                        server = it
-                    }.start()
-                }
+                val candidate = createServer()
+                newServer = candidate
                 synchronized(serverLock) {
-                    if (destroyed || server !== newServer) {
+                    if (destroyed) throw CancellationException("Service was destroyed")
+                    server = candidate
+                }
+                val port = candidate.start()
+                synchronized(serverLock) {
+                    if (destroyed || server !== candidate) {
                         throw CancellationException("Service was destroyed")
                     }
                     WebControlStatusStore.update(WebControlStatus.Running(port))

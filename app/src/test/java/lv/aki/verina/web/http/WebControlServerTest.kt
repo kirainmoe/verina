@@ -71,6 +71,43 @@ class WebControlServerTest {
         server.stop()
     }
 
+    @Test
+    fun `enforces an absolute deadline against trickle requests`() {
+        val startPort = ServerSocket(0).use { it.localPort }
+        val server = WebControlServer(
+            handler = RequestHandler { HttpResponse.text(200, "ok") },
+            startPort = startPort,
+            endPort = startPort,
+            requestTimeoutMillis = 150
+        )
+
+        val port = server.start()
+        Socket("127.0.0.1", port).use { socket ->
+            socket.soTimeout = 500
+            var closed = false
+            repeat(8) {
+                try {
+                    socket.getOutputStream().write('G'.code)
+                    socket.getOutputStream().flush()
+                } catch (_: SocketException) {
+                    closed = true
+                }
+                Thread.sleep(40)
+            }
+            if (!closed) {
+                try {
+                    closed = socket.getInputStream().read() < 0
+                } catch (_: SocketTimeoutException) {
+                    fail("Trickle request exceeded its absolute deadline")
+                } catch (_: SocketException) {
+                    closed = true
+                }
+            }
+            assertTrue(closed)
+        }
+        server.stop()
+    }
+
     private class RejectingExecutor : AbstractExecutorService() {
         private var shutdown = false
 

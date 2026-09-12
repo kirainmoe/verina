@@ -13,7 +13,7 @@ export interface ActionDto {
   url: string
   headers: string
   body: string | null
-  order: number
+  orderIndex: number
   actionConfig: string
 }
 

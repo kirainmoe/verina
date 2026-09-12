@@ -1,10 +1,13 @@
 package lv.aki.verina.web.api
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.google.gson.annotations.SerializedName
+import com.google.gson.JsonParseException
 import java.lang.reflect.Modifier
 
 class RuleJsonCodecTest {
@@ -60,6 +63,24 @@ class RuleJsonCodecTest {
                 "${field.declaringClass.simpleName}.${field.name} needs @SerializedName",
                 field.getAnnotation(SerializedName::class.java)
             )
+        }
+    }
+
+    @Test
+    fun `action order uses the documented orderIndex wire name`() {
+        val json = codec.encode(ActionDto(url = "https://example.test", order = 2))
+
+        assertTrue(json.contains("\"orderIndex\":2"))
+        assertFalse(json.contains("\"order\":"))
+    }
+
+    @Test
+    fun `rejects explicit nulls for non-null rule fields`() {
+        org.junit.Assert.assertThrows(JsonParseException::class.java) {
+            codec.decodeRule("""{"name":null,"actions":[]}""")
+        }
+        org.junit.Assert.assertThrows(JsonParseException::class.java) {
+            codec.decodeRule("""{"name":"A","actions":[null]}""")
         }
     }
 }

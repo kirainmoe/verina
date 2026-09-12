@@ -19,7 +19,7 @@ data class ActionDto(
     @SerializedName("url") val url: String = "",
     @SerializedName("headers") val headers: String = "{}",
     @SerializedName("body") val body: String? = null,
-    @SerializedName("order") val order: Int = 0,
+    @SerializedName("orderIndex") val order: Int = 0,
     @SerializedName("actionConfig") val actionConfig: String = "{}"
 )
 

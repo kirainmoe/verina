@@ -1,6 +1,6 @@
 import type { ActionDto, RuleInput } from './types'
 
-function emptyAction(order: number): ActionDto {
+function emptyAction(orderIndex: number): ActionDto {
   return {
     id: 0,
     type: 'WEBHOOK',
@@ -8,7 +8,7 @@ function emptyAction(order: number): ActionDto {
     url: '',
     headers: '{}',
     body: null,
-    order,
+    orderIndex,
     actionConfig: '{}',
   }
 }
@@ -33,7 +33,7 @@ export function removeAction(rule: RuleInput, index: number): RuleInput {
     ...rule,
     actions: rule.actions
       .filter((_, actionIndex) => actionIndex !== index)
-      .map((action, order) => ({ ...action, order })),
+      .map((action, orderIndex) => ({ ...action, orderIndex })),
   }
 }
 
@@ -46,7 +46,7 @@ export function moveAction(rule: RuleInput, index: number, direction: -1 | 1): R
   ;[actions[index], actions[target]] = [actions[target], actions[index]]
   return {
     ...rule,
-    actions: actions.map((action, order) => ({ ...action, order })),
+    actions: actions.map((action, orderIndex) => ({ ...action, orderIndex })),
   }
 }
 
@@ -67,12 +67,12 @@ export function normalizeRuleInput(rule: RuleInput): RuleInput {
     ...rule,
     name: rule.name.trim(),
     eventConfig: rule.eventConfig.trim() || '{}',
-    actions: rule.actions.map((action, order) => ({
+    actions: rule.actions.map((action, orderIndex) => ({
       ...action,
       url: action.url.trim(),
       headers: action.headers.trim() || '{}',
       body: action.body?.trim() || null,
-      order,
+      orderIndex,
       actionConfig: action.actionConfig.trim() || '{}',
     })),
   }
