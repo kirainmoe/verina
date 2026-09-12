@@ -48,6 +48,15 @@
         </service>
 
         <service
+            android:name=".web.service.WebControlService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local network web control panel" />
+        </service>
+
+        <service
             android:name=".service.receiver.NotificationReceiver"
             android:exported="true"
             android:label="@string/app_name"

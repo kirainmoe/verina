@@ -9,30 +9,62 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import lv.aki.verina.service.VerinaForegroundService
+import lv.aki.verina.web.service.NetworkAddressProvider
+import lv.aki.verina.web.service.WebControlPreferences
+import lv.aki.verina.web.service.WebControlService
+import lv.aki.verina.web.service.WebControlStatus
+import lv.aki.verina.web.service.WebControlStatusStore
 
 data class SettingsUiState(
     val isServiceRunning: Boolean = false,
-    val isBatteryOptimizationIgnored: Boolean = false
+    val isBatteryOptimizationIgnored: Boolean = false,
+    val webControlEnabled: Boolean = false,
+    val webControl: WebControlPresentation = WebControlPresentation("已关闭")
 )
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val webControlPreferences = WebControlPreferences(application)
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            combine(webControlPreferences.enabled, WebControlStatusStore.status) { enabled, status ->
+                enabled to status
+            }.collect { (enabled, status) ->
+                _state.update {
+                    it.copy(
+                        webControlEnabled = enabled,
+                        webControl = presentWebControl(enabled, status, NetworkAddressProvider.currentAddress())
+                    )
+                }
+            }
+        }
+    }
 
     fun refresh() {
         viewModelScope.launch {
             val app = getApplication<Application>()
             val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager
-            _state.value = SettingsUiState(
+            _state.update {
+                it.copy(
                 isServiceRunning = isServiceRunning(),
-                isBatteryOptimizationIgnored = pm.isIgnoringBatteryOptimizations(app.packageName)
-            )
+                    isBatteryOptimizationIgnored = pm.isIgnoringBatteryOptimizations(app.packageName),
+                    webControl = presentWebControl(
+                        it.webControlEnabled,
+                        WebControlStatusStore.status.value,
+                        NetworkAddressProvider.currentAddress()
+                    )
+                )
+            }
         }
     }
 
@@ -55,6 +87,19 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
+    }
+
+    fun toggleWebControl(context: Context, enabled: Boolean) {
+        viewModelScope.launch {
+            if (enabled) WebControlStatusStore.update(WebControlStatus.Starting)
+            webControlPreferences.setEnabled(enabled)
+            if (enabled) WebControlService.start(context) else WebControlService.stop(context)
+        }
+    }
+
+    fun retryWebControl(context: Context) {
+        WebControlStatusStore.update(WebControlStatus.Starting)
+        WebControlService.start(context)
     }
 
     private fun isServiceRunning(): Boolean {

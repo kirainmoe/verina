@@ -3,6 +3,7 @@ package lv.aki.verina.ui.screen.settings
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -165,6 +166,80 @@ fun SettingsScreen(
                     Switch(
                         checked = state.isServiceRunning,
                         onCheckedChange = { viewModel.toggleService(context) }
+                    )
+                }
+            }
+
+            SectionTitle("Web 控制面板")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("启用 Web 入口", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                state.webControl.statusText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (state.webControl.isError) {
+                                    MaterialTheme.colorScheme.error
+                                } else if (state.webControlEnabled) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                        Switch(
+                            checked = state.webControlEnabled,
+                            onCheckedChange = { enabled ->
+                                viewModel.toggleWebControl(context, enabled)
+                            }
+                        )
+                    }
+
+                    state.webControl.url?.let { url ->
+                        Text(
+                            url,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        FilledTonalButton(
+                            onClick = {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                        ) {
+                            Text("在浏览器中打开")
+                        }
+                    }
+
+                    state.webControl.detail?.let { detail ->
+                        Text(
+                            detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state.webControl.isError) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+
+                    if (state.webControl.isError) {
+                        FilledTonalButton(onClick = { viewModel.retryWebControl(context) }) {
+                            Text("重试")
+                        }
+                    }
+
+                    Text(
+                        "控制面板没有登录验证。同一局域网内的设备可以查看和修改规则，请仅在可信网络中启用。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
