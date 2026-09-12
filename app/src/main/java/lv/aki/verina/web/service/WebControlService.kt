@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import java.io.IOException
+import java.util.concurrent.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,16 +34,22 @@ class WebControlService : Service() {
     private lateinit var preferences: WebControlPreferences
     private var server: WebControlServer? = null
     private var startJob: Job? = null
+    private val serverLock = Any()
+    @Volatile
+    private var destroyed = false
 
     override fun onCreate() {
         super.onCreate()
+        synchronized(serverLock) { destroyed = false }
         preferences = WebControlPreferences(applicationContext)
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        synchronized(serverLock) {
+            if (server?.isRunning == true || startJob?.isActive == true) return START_STICKY
+        }
         startForeground(NOTIFICATION_ID, buildNotification("正在启动…"))
-        if (server?.isRunning == true || startJob?.isActive == true) return START_STICKY
 
         WebControlStatusStore.update(WebControlStatus.Starting)
         startJob = scope.launch {
@@ -50,14 +57,29 @@ class WebControlService : Service() {
                 stopSelf()
                 return@launch
             }
+            var newServer: WebControlServer? = null
             try {
-                val newServer = createServer()
-                val port = newServer.start()
-                server = newServer
-                WebControlStatusStore.update(WebControlStatus.Running(port))
-                updateNotification("正在监听端口 $port")
+                val port = synchronized(serverLock) {
+                    if (destroyed) throw CancellationException("Service was destroyed")
+                    createServer().also {
+                        newServer = it
+                        server = it
+                    }.start()
+                }
+                synchronized(serverLock) {
+                    if (destroyed || server !== newServer) {
+                        throw CancellationException("Service was destroyed")
+                    }
+                    WebControlStatusStore.update(WebControlStatus.Running(port))
+                    updateNotification("正在监听端口 $port")
+                }
                 Log.i(TAG, "Web control panel listening on 0.0.0.0:$port")
+            } catch (error: CancellationException) {
+                newServer?.let(::releaseServer)
+                throw error
             } catch (error: Exception) {
+                newServer?.let(::releaseServer)
+                if (destroyed) return@launch
                 val message = error.message ?: "无法启动 Web 控制面板"
                 Log.e(TAG, "Unable to start Web control panel", error)
                 WebControlStatusStore.update(WebControlStatus.Error(message))
@@ -69,14 +91,24 @@ class WebControlService : Service() {
 
     override fun onDestroy() {
         startJob?.cancel()
-        server?.stop()
-        server = null
+        val ownedServer = synchronized(serverLock) {
+            destroyed = true
+            server.also { server = null }
+        }
+        ownedServer?.stop()
         scope.cancel()
         WebControlStatusStore.update(WebControlStatus.Stopped)
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?) = null
+
+    private fun releaseServer(candidate: WebControlServer) {
+        synchronized(serverLock) {
+            if (server === candidate) server = null
+        }
+        candidate.stop()
+    }
 
     private fun createServer(): WebControlServer {
         val repository = RuleRepository(AppDatabase.getInstance(applicationContext))

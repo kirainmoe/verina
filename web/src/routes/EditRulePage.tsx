@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { RuleEditor } from '@/components/RuleEditor'
 import { deleteRule, getRule, updateRule } from '@/lib/api'
+import { useDirtyNavigationGuard } from '@/lib/use-dirty-navigation-guard'
 import type { RuleDto } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 
@@ -11,6 +12,8 @@ export function EditRulePage() {
   const id = Number(ruleId)
   const [rule, setRule] = useState<RuleDto | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const allowNavigation = useDirtyNavigationGuard(dirty)
 
   useEffect(() => {
     if (!Number.isSafeInteger(id) || id <= 0) {
@@ -35,13 +38,16 @@ export function EditRulePage() {
   return (
     <RuleEditor
       initialRule={rule}
+      onDirtyChange={setDirty}
       onCancel={() => void navigate({ to: '/rules' })}
       onSave={async (input) => {
         await updateRule(id, input)
+        allowNavigation()
         await navigate({ to: '/rules' })
       }}
       onDelete={async () => {
         await deleteRule(id)
+        allowNavigation()
         await navigate({ to: '/rules' })
       }}
     />

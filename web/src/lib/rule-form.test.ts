@@ -3,6 +3,7 @@ import {
   addAction,
   createEmptyRule,
   normalizeRuleInput,
+  moveAction,
   removeAction,
   validateRuleInput,
 } from './rule-form'
@@ -54,5 +55,21 @@ describe('rule form helpers', () => {
       name: 'Forward SMS',
       actions: [{ url: 'https://example.test/hook', body: null, order: 0 }],
     })
+  })
+
+  it('moves actions and recomputes their order', () => {
+    const first = createEmptyRule()
+    first.actions[0].url = 'https://example.test/first'
+    const rule = addAction(first)
+    rule.actions[1].url = 'https://example.test/second'
+
+    const moved = moveAction(rule, 1, -1)
+
+    expect(moved.actions.map((action) => action.url)).toEqual([
+      'https://example.test/second',
+      'https://example.test/first',
+    ])
+    expect(moved.actions.map((action) => action.order)).toEqual([0, 1])
+    expect(moveAction(moved, 0, -1)).toBe(moved)
   })
 })

@@ -2,8 +2,15 @@ package lv.aki.verina.web.http
 
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.util.concurrent.AbstractExecutorService
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class WebControlServerTest {
@@ -35,5 +42,46 @@ class WebControlServerTest {
         server.stop()
 
         assertFalse(server.isRunning)
+    }
+
+    @Test
+    fun `closes clients rejected by a saturated worker pool`() {
+        val startPort = ServerSocket(0).use { it.localPort }
+        val server = WebControlServer(
+            handler = RequestHandler { HttpResponse.text(200, "ok") },
+            startPort = startPort,
+            endPort = startPort,
+            workers = RejectingExecutor()
+        )
+
+        val port = server.start()
+        Socket("127.0.0.1", port).use { socket ->
+            socket.soTimeout = 1_000
+            socket.getOutputStream().write("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n".toByteArray())
+            socket.getOutputStream().flush()
+
+            try {
+                assertEquals(-1, socket.getInputStream().read())
+            } catch (_: SocketTimeoutException) {
+                fail("Rejected client remained open")
+            } catch (_: SocketException) {
+                // A reset also proves the rejected client was closed.
+            }
+        }
+        server.stop()
+    }
+
+    private class RejectingExecutor : AbstractExecutorService() {
+        private var shutdown = false
+
+        override fun execute(command: Runnable) = throw RejectedExecutionException("saturated")
+        override fun shutdown() { shutdown = true }
+        override fun shutdownNow(): MutableList<Runnable> {
+            shutdown = true
+            return mutableListOf()
+        }
+        override fun isShutdown(): Boolean = shutdown
+        override fun isTerminated(): Boolean = shutdown
+        override fun awaitTermination(timeout: Long, unit: TimeUnit): Boolean = shutdown
     }
 }

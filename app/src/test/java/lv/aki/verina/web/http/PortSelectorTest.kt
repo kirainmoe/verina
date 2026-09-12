@@ -9,6 +9,12 @@ import org.junit.Test
 
 class PortSelectorTest {
     @Test
+    fun `default range searches every valid port from 3189 upward`() {
+        assertEquals(3189, PortSelector.DEFAULT_START_PORT)
+        assertEquals(65535, PortSelector.DEFAULT_END_PORT)
+    }
+
+    @Test
     fun `selects the first port after occupied ports`() {
         val attempted = mutableListOf<Int>()
         val selector = PortSelector(startPort = 3189, endPort = 3192) { port ->

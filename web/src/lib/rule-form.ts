@@ -37,6 +37,19 @@ export function removeAction(rule: RuleInput, index: number): RuleInput {
   }
 }
 
+export function moveAction(rule: RuleInput, index: number, direction: -1 | 1): RuleInput {
+  const target = index + direction
+  if (index < 0 || index >= rule.actions.length || target < 0 || target >= rule.actions.length) {
+    return rule
+  }
+  const actions = [...rule.actions]
+  ;[actions[index], actions[target]] = [actions[target], actions[index]]
+  return {
+    ...rule,
+    actions: actions.map((action, order) => ({ ...action, order })),
+  }
+}
+
 export function validateRuleInput(rule: RuleInput): Record<string, string> {
   const errors: Record<string, string> = {}
   if (!rule.name.trim()) errors.name = '请输入规则名称'

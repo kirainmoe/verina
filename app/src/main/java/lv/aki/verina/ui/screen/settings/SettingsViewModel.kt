@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -34,8 +37,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val webControlPreferences = WebControlPreferences(application)
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+    private val connectivityManager = application.getSystemService(ConnectivityManager::class.java)
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = refreshWebControlAddress()
+        override fun onLost(network: Network) = refreshWebControlAddress()
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) =
+            refreshWebControlAddress()
+    }
 
     init {
+        runCatching { connectivityManager.registerDefaultNetworkCallback(networkCallback) }
         viewModelScope.launch {
             combine(webControlPreferences.enabled, WebControlStatusStore.status) { enabled, status ->
                 enabled to status
@@ -46,6 +57,25 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         webControl = presentWebControl(enabled, status, NetworkAddressProvider.currentAddress())
                     )
                 }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
+        super.onCleared()
+    }
+
+    private fun refreshWebControlAddress() {
+        viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    webControl = presentWebControl(
+                        it.webControlEnabled,
+                        WebControlStatusStore.status.value,
+                        NetworkAddressProvider.currentAddress()
+                    )
+                )
             }
         }
     }

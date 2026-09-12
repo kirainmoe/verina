@@ -62,7 +62,8 @@ val buildWeb by tasks.registering(Exec::class) {
     inputs.files(
         fileTree(webDirectory.asFile) {
             exclude("node_modules/**", "dist/**")
-        }
+        },
+        rootProject.layout.projectDirectory.file("resources/verina.png")
     )
     outputs.dir(webDirectory.dir("dist"))
 }

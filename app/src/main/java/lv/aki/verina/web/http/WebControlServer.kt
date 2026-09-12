@@ -4,8 +4,11 @@ import java.io.Closeable
 import java.net.Socket
 import java.net.SocketException
 import java.net.SocketTimeoutException
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
@@ -17,15 +20,16 @@ fun interface RequestHandler {
 
 class WebControlServer(
     private val handler: RequestHandler,
-    startPort: Int = 3189,
-    endPort: Int = 3289,
+    startPort: Int = PortSelector.DEFAULT_START_PORT,
+    endPort: Int = PortSelector.DEFAULT_END_PORT,
     private val parser: HttpRequestParser = HttpRequestParser(),
     private val requestTimeoutMillis: Long = 10_000,
-    private val workers: ExecutorService = Executors.newFixedThreadPool(4)
+    private val workers: ExecutorService = defaultWorkerPool()
 ) : Closeable {
     private val portSelector = PortSelector(startPort, endPort)
     private var boundPort: BoundPort? = null
     private var acceptThread: Thread? = null
+    private val clients = ConcurrentHashMap.newKeySet<Socket>()
 
     @Volatile
     var isRunning: Boolean = false
@@ -48,7 +52,20 @@ class WebControlServer(
         while (isRunning) {
             try {
                 val client = selected.socket.accept()
-                workers.execute { handleClient(client) }
+                client.soTimeout = requestTimeoutMillis.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                clients += client
+                try {
+                    workers.execute {
+                        try {
+                            handleClient(client)
+                        } finally {
+                            clients -= client
+                        }
+                    }
+                } catch (_: RejectedExecutionException) {
+                    clients -= client
+                    runCatching { client.close() }
+                }
             } catch (_: SocketException) {
                 if (isRunning) stop()
             }
@@ -57,7 +74,6 @@ class WebControlServer(
 
     private fun handleClient(client: Socket) {
         client.use { socket ->
-            socket.soTimeout = requestTimeoutMillis.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             val response = try {
                 val request = parser.parse(socket.getInputStream())
                 runBlocking {
@@ -88,9 +104,26 @@ class WebControlServer(
         boundPort = null
         acceptThread?.interrupt()
         acceptThread = null
+        clients.toList().forEach { runCatching { it.close() } }
+        clients.clear()
         workers.shutdownNow()
         workers.awaitTermination(1, TimeUnit.SECONDS)
     }
 
     override fun close() = stop()
+
+    companion object {
+        private const val WORKER_COUNT = 4
+        private const val QUEUE_CAPACITY = 16
+
+        private fun defaultWorkerPool(): ExecutorService = ThreadPoolExecutor(
+            WORKER_COUNT,
+            WORKER_COUNT,
+            0,
+            TimeUnit.MILLISECONDS,
+            ArrayBlockingQueue(QUEUE_CAPACITY),
+            { command -> Thread(command, "verina-web-worker").apply { isDaemon = true } },
+            ThreadPoolExecutor.AbortPolicy()
+        )
+    }
 }

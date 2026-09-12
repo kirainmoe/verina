@@ -15,8 +15,8 @@ data class BoundPort(val port: Int, val socket: ServerSocket) : Closeable {
 }
 
 class PortSelector(
-    private val startPort: Int = 3189,
-    private val endPort: Int = 3289,
+    private val startPort: Int = DEFAULT_START_PORT,
+    private val endPort: Int = DEFAULT_END_PORT,
     private val binder: (Int) -> ServerSocket = { port ->
         ServerSocket().apply {
             reuseAddress = true
@@ -33,5 +33,10 @@ class PortSelector(
             }
         }
         throw PortRangeExhaustedException(startPort, endPort)
+    }
+
+    companion object {
+        const val DEFAULT_START_PORT = 3189
+        const val DEFAULT_END_PORT = 65535
     }
 }

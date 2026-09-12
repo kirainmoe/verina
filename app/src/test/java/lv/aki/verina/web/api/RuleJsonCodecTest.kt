@@ -1,8 +1,11 @@
 package lv.aki.verina.web.api
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import com.google.gson.annotations.SerializedName
+import java.lang.reflect.Modifier
 
 class RuleJsonCodecTest {
     private val codec = RuleJsonCodec()
@@ -40,5 +43,23 @@ class RuleJsonCodecTest {
         val decoded = codec.decodeRule(codec.encode(RuleDto(name = "A", actions = listOf(action))))
 
         assertNull(decoded.actions.single().body)
+    }
+
+    @Test
+    fun `pins every api field name against release obfuscation`() {
+        listOf(
+            RuleDto::class.java,
+            ActionDto::class.java,
+            EnabledDto::class.java,
+            ApiErrorEnvelope::class.java,
+            ApiError::class.java
+        ).flatMap { type ->
+            type.declaredFields.filterNot { it.isSynthetic || Modifier.isStatic(it.modifiers) }
+        }.forEach { field ->
+            assertNotNull(
+                "${field.declaringClass.simpleName}.${field.name} needs @SerializedName",
+                field.getAnnotation(SerializedName::class.java)
+            )
+        }
     }
 }

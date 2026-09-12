@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, Plus, Save, Trash2 } from 'lucide-react'
 import type { ActionDto, EventType, HttpMethod, RuleInput } from '@/lib/types'
-import { addAction, normalizeRuleInput, removeAction, validateRuleInput } from '@/lib/rule-form'
+import { addAction, moveAction, normalizeRuleInput, removeAction, validateRuleInput } from '@/lib/rule-form'
 import { ApiError } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -22,9 +22,10 @@ interface RuleEditorProps {
   onSave: (rule: RuleInput) => Promise<unknown>
   onCancel: () => void
   onDelete?: () => Promise<unknown>
+  onDirtyChange?: (dirty: boolean) => void
 }
 
-export function RuleEditor({ initialRule, onSave, onCancel, onDelete }: RuleEditorProps) {
+export function RuleEditor({ initialRule, onSave, onCancel, onDelete, onDirtyChange }: RuleEditorProps) {
   const [rule, setRule] = useState<RuleInput>(() => structuredClone(initialRule))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
@@ -34,6 +35,7 @@ export function RuleEditor({ initialRule, onSave, onCancel, onDelete }: RuleEdit
   const dirty = JSON.stringify(rule) !== baseline
 
   useEffect(() => setRule(structuredClone(initialRule)), [initialRule])
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (!dirty) return
@@ -159,17 +161,37 @@ export function RuleEditor({ initialRule, onSave, onCancel, onDelete }: RuleEdit
       {rule.actions.map((action, index) => (
         <Card key={`${action.id}-${index}`}>
           <CardContent className="space-y-5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <h3 className="font-semibold text-stone-900">动作 {index + 1}</h3>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={rule.actions.length === 1}
-                onClick={() => setRule(removeAction(rule, index))}
-              >
-                <Trash2 className="size-4" />
-                移除
-              </Button>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`上移动作 ${index + 1}`}
+                  disabled={index === 0}
+                  onClick={() => setRule(moveAction(rule, index, -1))}
+                >
+                  <ArrowUp className="size-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`下移动作 ${index + 1}`}
+                  disabled={index === rule.actions.length - 1}
+                  onClick={() => setRule(moveAction(rule, index, 1))}
+                >
+                  <ArrowDown className="size-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={rule.actions.length === 1}
+                  onClick={() => setRule(removeAction(rule, index))}
+                >
+                  <Trash2 className="size-4" />
+                  移除
+                </Button>
+              </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-[9rem_1fr]">
               <Field label="请求方法" error={errors[`actions[${index}].method`]}>

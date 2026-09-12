@@ -37,10 +37,12 @@ data class HttpResponse(
             201 -> "Created"
             204 -> "No Content"
             400 -> "Bad Request"
+            403 -> "Forbidden"
             404 -> "Not Found"
             405 -> "Method Not Allowed"
             408 -> "Request Timeout"
             413 -> "Content Too Large"
+            415 -> "Unsupported Media Type"
             500 -> "Internal Server Error"
             else -> "Response"
         }

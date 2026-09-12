@@ -22,23 +22,28 @@ interface RuleListProps {
 
 export function RuleList({ rules, onToggle, onEdit, onCreate }: RuleListProps) {
   const [items, setItems] = useState(rules)
-  const [pending, setPending] = useState<number | null>(null)
+  const [pending, setPending] = useState<Set<number>>(() => new Set())
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => setItems(rules), [rules])
 
   async function toggle(rule: RuleDto, enabled: boolean) {
-    const previous = items
     setError(null)
-    setPending(rule.id)
+    setPending((current) => new Set(current).add(rule.id))
     setItems((current) => current.map((item) => (item.id === rule.id ? { ...item, enabled } : item)))
     try {
       await onToggle(rule.id, enabled)
     } catch {
-      setItems(previous)
+      setItems((current) => current.map((item) =>
+        item.id === rule.id ? { ...item, enabled: rule.enabled } : item,
+      ))
       setError('更新失败，请重试')
     } finally {
-      setPending(null)
+      setPending((current) => {
+        const next = new Set(current)
+        next.delete(rule.id)
+        return next
+      })
     }
   }
 
@@ -77,12 +82,21 @@ export function RuleList({ rules, onToggle, onEdit, onCreate }: RuleListProps) {
                 <p className="mt-2 truncate font-mono text-xs text-stone-500">
                   {firstAction?.url ?? '未配置 Webhook'}
                 </p>
+                <time
+                  className="mt-2 block text-xs text-stone-400"
+                  dateTime={new Date(rule.createdAt).toISOString()}
+                >
+                  创建于 {new Intl.DateTimeFormat('zh-CN', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }).format(rule.createdAt)}
+                </time>
               </div>
               <div className="flex items-center justify-between gap-4 sm:justify-end">
                 <Switch
                   aria-label={`启用 ${rule.name}`}
                   checked={rule.enabled}
-                  disabled={pending === rule.id}
+                  disabled={pending.has(rule.id)}
                   onCheckedChange={(enabled) => void toggle(rule, enabled)}
                 />
                 <Button

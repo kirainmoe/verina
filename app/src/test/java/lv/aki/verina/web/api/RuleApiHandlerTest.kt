@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Assert.assertThrows
 
 class RuleApiHandlerTest {
     private val codec = RuleJsonCodec()
@@ -75,12 +76,85 @@ class RuleApiHandlerTest {
         assertEquals(400, handler.handle(request("POST", "/api/rules", "not json")).status)
     }
 
-    private fun request(method: String, path: String, body: String = "") = HttpRequest(
+    @Test
+    fun `requires json for mutations`() = runBlocking {
+        val response = handler.handle(
+            request(
+                method = "POST",
+                path = "/api/rules",
+                body = codec.encode(validRule()),
+                headers = trustedHeaders(contentType = "text/plain")
+            )
+        )
+
+        assertEquals(415, response.status)
+    }
+
+    @Test
+    fun `rejects untrusted host and cross origin requests`() = runBlocking {
+        val untrustedHost = handler.handle(
+            request("GET", "/api/rules", headers = mapOf("host" to "attacker.example"))
+        )
+        val crossOrigin = handler.handle(
+            request(
+                "POST",
+                "/api/rules",
+                codec.encode(validRule()),
+                trustedHeaders(origin = "http://attacker.example")
+            )
+        )
+
+        assertEquals(403, untrustedHost.status)
+        assertEquals(403, crossOrigin.status)
+    }
+
+    @Test
+    fun `requires enabled field in patch`() = runBlocking {
+        val response = handler.handle(request("PATCH", "/api/rules/4/enabled", "{}"))
+
+        assertEquals(400, response.status)
+        assertTrue(response.body.text().contains("\"enabled\""))
+        assertTrue(store.rules.single().enabled)
+    }
+
+    @Test
+    fun `does not disguise store failures as malformed json`() {
+        val failingHandler = RuleApiHandler(object : RuleStore {
+            override suspend fun list(): List<RuleDto> = error("database unavailable")
+            override suspend fun get(id: Long): RuleDto? = null
+            override suspend fun create(rule: RuleDto): RuleDto = rule
+            override suspend fun update(id: Long, rule: RuleDto): RuleDto? = null
+            override suspend fun setEnabled(id: Long, enabled: Boolean): RuleDto? = null
+            override suspend fun delete(id: Long): Boolean = false
+        })
+
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { failingHandler.handle(request("GET", "/api/rules")) }
+        }
+    }
+
+    private fun request(
+        method: String,
+        path: String,
+        body: String = "",
+        headers: Map<String, String> = trustedHeaders(
+            contentType = if (method in setOf("POST", "PUT", "PATCH")) "application/json" else null
+        )
+    ) = HttpRequest(
         method = method,
         path = path,
-        headers = emptyMap(),
+        headers = headers,
         body = body.toByteArray()
     )
+
+    private fun trustedHeaders(
+        contentType: String? = "application/json",
+        origin: String? = null
+    ): Map<String, String> = buildMap {
+        put("host", "192.168.1.8:3189")
+        contentType?.let { put("content-type", it) }
+        origin?.let { put("origin", it) }
+    }
 
     private fun validRule() = RuleDto(
         name = "Forward messages",
