@@ -31,8 +31,8 @@ class NotificationReceiver : NotificationListenerService() {
         val variables = mapOf(
             "packageName" to sbn.packageName,
             "appName" to appName,
-            "title" to extras.getCharSequence(Notification.EXTRA_TITLE).orEmpty().toString(),
-            "text" to extras.getCharSequence(Notification.EXTRA_TEXT).orEmpty().toString()
+            "title" to extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+            "text" to extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         )
 
         Log.i(TAG, "Notification received from $appName (${sbn.packageName})")
