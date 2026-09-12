@@ -1,3 +1,6 @@
+import { RouterProvider } from '@tanstack/react-router'
+import { router } from '@/routes/router'
+
 export function App() {
-  return <main>Verina</main>
+  return <RouterProvider router={router} />
 }

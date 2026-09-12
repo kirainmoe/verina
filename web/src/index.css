@@ -18,6 +18,11 @@ body {
   min-height: 100vh;
 }
 
+::selection {
+  color: #052e16;
+  background: #bbf7d0;
+}
+
 button,
 input,
 select,
