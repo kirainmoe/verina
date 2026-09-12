@@ -14,13 +14,16 @@ class RuleRepository(private val db: AppDatabase) {
     fun getAllRulesWithActions(): Flow<List<RuleWithActions>> =
         dao.getAllRulesWithActions()
 
+    suspend fun getAllRulesWithActionsOnce(): List<RuleWithActions> =
+        dao.getAllRulesWithActionsOnce()
+
     suspend fun getRuleWithActions(ruleId: Long): RuleWithActions? =
         dao.getRuleWithActions(ruleId)
 
     suspend fun getEnabledRulesForEvent(eventType: String): List<RuleWithActions> =
         dao.getEnabledRulesForEvent(eventType)
 
-    suspend fun saveRuleWithActions(rule: RuleEntity, actions: List<ActionEntity>) {
+    suspend fun saveRuleWithActions(rule: RuleEntity, actions: List<ActionEntity>): Long =
         db.withTransaction {
             val ruleId = if (rule.id == 0L) {
                 dao.insertRule(rule)
@@ -30,8 +33,8 @@ class RuleRepository(private val db: AppDatabase) {
             }
             dao.deleteActionsForRule(ruleId)
             dao.insertActions(actions.map { it.copy(ruleId = ruleId) })
+            ruleId
         }
-    }
 
     suspend fun deleteRule(rule: RuleEntity) =
         dao.deleteRule(rule)

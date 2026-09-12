@@ -75,6 +75,7 @@ dependencies {
 
     // OkHttp
     implementation(libs.okhttp)
+    implementation(libs.gson)
 
     // Test
     testImplementation(libs.junit)

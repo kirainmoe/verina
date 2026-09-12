@@ -17,6 +17,10 @@ interface RuleDao {
     fun getAllRulesWithActions(): Flow<List<RuleWithActions>>
 
     @Transaction
+    @Query("SELECT * FROM rules ORDER BY createdAt DESC")
+    suspend fun getAllRulesWithActionsOnce(): List<RuleWithActions>
+
+    @Transaction
     @Query("SELECT * FROM rules WHERE id = :ruleId")
     suspend fun getRuleWithActions(ruleId: Long): RuleWithActions?
 
