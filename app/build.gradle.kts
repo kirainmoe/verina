@@ -39,6 +39,44 @@ android {
     buildFeatures {
         compose = true
     }
+
+    sourceSets {
+        getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/webAssets"))
+    }
+}
+
+val webDirectory = rootProject.layout.projectDirectory.dir("web")
+val generatedWebAssets = layout.buildDirectory.dir("generated/webAssets")
+
+val npmInstall by tasks.registering(Exec::class) {
+    workingDir(webDirectory.asFile)
+    commandLine("npm", "ci")
+    inputs.files(webDirectory.file("package.json"), webDirectory.file("package-lock.json"))
+    outputs.dir(webDirectory.dir("node_modules"))
+}
+
+val buildWeb by tasks.registering(Exec::class) {
+    dependsOn(npmInstall)
+    workingDir(webDirectory.asFile)
+    commandLine("npm", "run", "build")
+    inputs.files(
+        fileTree(webDirectory.asFile) {
+            exclude("node_modules/**", "dist/**")
+        }
+    )
+    outputs.dir(webDirectory.dir("dist"))
+}
+
+val syncWebAssets by tasks.registering(Sync::class) {
+    dependsOn(buildWeb)
+    from(webDirectory.dir("dist")) {
+        into("web")
+    }
+    into(generatedWebAssets)
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(syncWebAssets)
 }
 
 dependencies {
