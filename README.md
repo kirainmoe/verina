@@ -17,7 +17,7 @@ Verina 是一个 Android 事件驱动自动化工具：它监听手机上的事�
 
 控制面板目前不提供登录验证。同一网络中的其他设备能够读取规则内容（其中可能包含 Webhook 地址、请求头或请求体）并修改规则，因此请只在可信局域网中启用。
 
-Web 源码位于 `web/`，使用 React、Rsbuild、Tailwind CSS、shadcn/ui 与 TanStack React Router。Android 构建会自动执行 `npm ci` 和 `npm run build`，再把静态产物写入 APK assets；本地构建需要预先安装 Node.js 和 npm。
+Web 源码位于 `web/`，使用 React、Rsbuild、Tailwind CSS、shadcn/ui 与 TanStack React Router。Android 构建会自动执行 `pnpm install --frozen-lockfile` 和 `pnpm run build`，再把静态产物写入 APK assets；本地构建需要预先安装 Node.js 和 pnpm 10.28.2。
 
 前台监听服务负责短信、来电与电量事件。通知转发由系统的通知读取服务提供；无需开启前台监听服务也可以接收通知，但建议始终开启它以保证其他事件可靠运行。
 

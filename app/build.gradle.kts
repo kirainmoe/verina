@@ -74,17 +74,17 @@ android {
 val webDirectory = rootProject.layout.projectDirectory.dir("web")
 val generatedWebAssets = layout.buildDirectory.dir("generated/webAssets")
 
-val npmInstall by tasks.registering(Exec::class) {
+val pnpmInstall by tasks.registering(Exec::class) {
     workingDir(webDirectory.asFile)
-    commandLine("npm", "ci")
-    inputs.files(webDirectory.file("package.json"), webDirectory.file("package-lock.json"))
+    commandLine("pnpm", "install", "--frozen-lockfile")
+    inputs.files(webDirectory.file("package.json"), webDirectory.file("pnpm-lock.yaml"))
     outputs.dir(webDirectory.dir("node_modules"))
 }
 
 val buildWeb by tasks.registering(Exec::class) {
-    dependsOn(npmInstall)
+    dependsOn(pnpmInstall)
     workingDir(webDirectory.asFile)
-    commandLine("npm", "run", "build")
+    commandLine("pnpm", "run", "build")
     inputs.files(
         fileTree(webDirectory.asFile) {
             exclude("node_modules/**", "dist/**")
