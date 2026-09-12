@@ -55,7 +55,6 @@ export function RuleList({ rules, onToggle, onEdit, onCreate }: RuleListProps) {
             <RadioTower className="size-5" />
           </div>
           <h2 className="text-lg font-semibold text-stone-900">还没有规则</h2>
-          <p className="mt-2 max-w-sm text-sm leading-6 text-stone-500">创建规则，让手机事件自动触发 Webhook。</p>
           <Button className="mt-5" onClick={onCreate}>
             <Plus className="size-4" />
             创建第一条规则

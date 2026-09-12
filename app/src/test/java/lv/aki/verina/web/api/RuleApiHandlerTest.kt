@@ -122,6 +122,33 @@ class RuleApiHandlerTest {
     }
 
     @Test
+    fun `test runs an unsaved rule without persisting it`() = runBlocking {
+        val draft = validRule().copy(
+            name = "Unsaved draft",
+            actions = listOf(
+                validRule().actions.single().copy(url = "http://127.0.0.1:1")
+            )
+        )
+        val body = """{"rule":${codec.encode(draft)},"variables":{"sender":"10086"}}"""
+
+        val response = handler.handle(request("POST", "/api/testrun", body))
+
+        assertEquals(200, response.status)
+        assertTrue(response.body.text().contains("\"actionIndex\":0"))
+        assertEquals(listOf(initialRule), store.rules)
+    }
+
+    @Test
+    fun `test run rejects non-string variables`() = runBlocking {
+        val body = """{"rule":${codec.encode(validRule())},"variables":{"sender":10086}}"""
+
+        val response = handler.handle(request("POST", "/api/testrun", body))
+
+        assertEquals(400, response.status)
+        assertTrue(response.body.text().contains("variables.sender"))
+    }
+
+    @Test
     fun `requires enabled field in patch`() = runBlocking {
         val response = handler.handle(request("PATCH", "/api/rules/4/enabled", "{}"))
 

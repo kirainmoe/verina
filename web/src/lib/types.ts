@@ -31,3 +31,13 @@ export type RuleInput = Omit<RuleDto, 'id' | 'createdAt'> & {
   id?: number
   createdAt?: number
 }
+
+export interface TestRunActionResult {
+  actionIndex: number
+  method: HttpMethod
+  requestUrl: string
+  statusCode: number
+  responseHeaders: Record<string, string>
+  responseBody: string
+  error: string | null
+}

@@ -11,11 +11,13 @@
     "test:run": "vitest run"
   },
   "dependencies": {
+    "@codemirror/lang-json": "^6.0.2",
     "@radix-ui/react-dialog": "latest",
     "@radix-ui/react-select": "latest",
     "@radix-ui/react-slot": "latest",
     "@radix-ui/react-switch": "latest",
     "@tanstack/react-router": "latest",
+    "@uiw/react-codemirror": "^4.25.11",
     "class-variance-authority": "latest",
     "clsx": "latest",
     "lucide-react": "latest",

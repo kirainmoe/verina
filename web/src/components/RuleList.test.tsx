@@ -44,6 +44,7 @@ describe('RuleList', () => {
 
     expect(screen.getByText('还没有规则')).toBeInTheDocument()
     expect(screen.getByText('创建第一条规则')).toBeInTheDocument()
+    expect(screen.queryByText('创建规则，让手机事件自动触发 Webhook。')).not.toBeInTheDocument()
   })
 
   it('rolls the switch back when the api update fails', async () => {

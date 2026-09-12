@@ -1,4 +1,4 @@
-import type { RuleDto, RuleInput } from './types'
+import type { RuleDto, RuleInput, TestRunActionResult } from './types'
 
 interface ErrorEnvelope {
   error?: {
@@ -57,3 +57,8 @@ export const setRuleEnabled = (id: number, enabled: boolean) =>
   })
 export const deleteRule = (id: number) =>
   request<void>(`/api/rules/${id}`, { method: 'DELETE' })
+export const runRuleTest = (rule: RuleInput, variables: Record<string, string>) =>
+  request<TestRunActionResult[]>('/api/testrun', {
+    method: 'POST',
+    body: JSON.stringify({ rule, variables }),
+  })

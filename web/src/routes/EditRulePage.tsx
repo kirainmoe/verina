@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { RuleEditor } from '@/components/RuleEditor'
-import { deleteRule, getRule, updateRule } from '@/lib/api'
+import { deleteRule, getRule, runRuleTest, updateRule } from '@/lib/api'
 import { useDirtyNavigationGuard } from '@/lib/use-dirty-navigation-guard'
 import type { RuleDto } from '@/lib/types'
 import { Button } from '@/components/ui/button'
@@ -39,6 +39,7 @@ export function EditRulePage() {
     <RuleEditor
       initialRule={rule}
       onDirtyChange={setDirty}
+      onTestRun={runRuleTest}
       onCancel={() => void navigate({ to: '/rules' })}
       onSave={async (input) => {
         await updateRule(id, input)

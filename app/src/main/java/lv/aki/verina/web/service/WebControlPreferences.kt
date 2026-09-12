@@ -21,11 +21,22 @@ class WebControlPreferences(context: Context) {
         }
         .map { preferences -> preferences[ENABLED] ?: false }
 
+    val eventMonitorEnabled: Flow<Boolean> = dataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { preferences -> preferences[EVENT_MONITOR_ENABLED] ?: false }
+
     suspend fun setEnabled(enabled: Boolean) {
         dataStore.edit { preferences -> preferences[ENABLED] = enabled }
     }
 
+    suspend fun setEventMonitorEnabled(enabled: Boolean) {
+        dataStore.edit { preferences -> preferences[EVENT_MONITOR_ENABLED] = enabled }
+    }
+
     companion object {
         private val ENABLED = booleanPreferencesKey("enabled")
+        private val EVENT_MONITOR_ENABLED = booleanPreferencesKey("event_monitor_enabled")
     }
 }

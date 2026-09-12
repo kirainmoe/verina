@@ -5,6 +5,9 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
 
+class TestRunPayloadException(val fields: Map<String, String>) :
+    Exception("Invalid test run payload")
+
 class RuleJsonCodec(
     private val gson: Gson = GsonBuilder().serializeNulls().create()
 ) {
@@ -34,6 +37,36 @@ class RuleJsonCodec(
             throw JsonParseException("Expected enabled to be a boolean")
         }
         return EnabledDto(enabled.asBoolean)
+    }
+
+    fun decodeTestRun(json: String): TestRunRequestDto {
+        val root = JsonParser.parseString(json)
+        if (!root.isJsonObject) throw JsonParseException("Expected a test run object")
+        val body = root.asJsonObject
+        val ruleJson = body.get("rule")
+            ?: throw TestRunPayloadException(mapOf("rule" to "规则是必填项"))
+        if (!ruleJson.isJsonObject) {
+            throw TestRunPayloadException(mapOf("rule" to "规则必须是 JSON 对象"))
+        }
+        val variablesJson = body.get("variables")
+            ?: throw TestRunPayloadException(mapOf("variables" to "测试变量是必填项"))
+        if (!variablesJson.isJsonObject) {
+            throw TestRunPayloadException(mapOf("variables" to "测试变量必须是 JSON 对象"))
+        }
+        val variableErrors = linkedMapOf<String, String>()
+        val variables = linkedMapOf<String, String>()
+        variablesJson.asJsonObject.entrySet().forEach { (key, value) ->
+            if (!value.isJsonPrimitive || !value.asJsonPrimitive.isString) {
+                variableErrors["variables.$key"] = "测试变量值必须是字符串"
+            } else {
+                variables[key] = value.asString
+            }
+        }
+        if (variableErrors.isNotEmpty()) throw TestRunPayloadException(variableErrors)
+        return TestRunRequestDto(
+            rule = decodeRule(ruleJson.toString()),
+            variables = variables
+        )
     }
 
     private fun rejectExplicitNulls(

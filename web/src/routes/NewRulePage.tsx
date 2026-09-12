@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { RuleEditor } from '@/components/RuleEditor'
-import { createRule } from '@/lib/api'
+import { createRule, runRuleTest } from '@/lib/api'
 import { createEmptyRule } from '@/lib/rule-form'
 import { useDirtyNavigationGuard } from '@/lib/use-dirty-navigation-guard'
 
@@ -14,6 +14,7 @@ export function NewRulePage() {
     <RuleEditor
       initialRule={initialRule}
       onDirtyChange={setDirty}
+      onTestRun={runRuleTest}
       onCancel={() => void navigate({ to: '/rules' })}
       onSave={async (rule) => {
         await createRule(rule)

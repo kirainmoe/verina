@@ -35,9 +35,7 @@ export function RulesPage() {
     <div className="mx-auto max-w-6xl">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Automation rules</p>
           <h1 className="text-3xl font-semibold tracking-tight text-stone-950">规则管理</h1>
-          <p className="mt-2 text-sm leading-6 text-stone-500">查看触发条件、Webhook 动作和每条规则的启用状态。</p>
         </div>
         <Button onClick={() => void navigate({ to: '/rules/new' })}>
           <Plus className="size-4" />

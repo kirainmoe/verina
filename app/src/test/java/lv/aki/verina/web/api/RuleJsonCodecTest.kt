@@ -54,6 +54,8 @@ class RuleJsonCodecTest {
             RuleDto::class.java,
             ActionDto::class.java,
             EnabledDto::class.java,
+            TestRunRequestDto::class.java,
+            TestRunActionResultDto::class.java,
             ApiErrorEnvelope::class.java,
             ApiError::class.java
         ).flatMap { type ->

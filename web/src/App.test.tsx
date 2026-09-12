@@ -16,6 +16,9 @@ describe('App', () => {
     render(<App />)
 
     expect((await screen.findAllByText('Verina')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('局域网控制面板')).not.toBeInTheDocument()
+    expect(screen.queryByText('查看触发条件、Webhook 动作和每条规则的启用状态。')).not.toBeInTheDocument()
+    expect(screen.queryByText('Automation rules')).not.toBeInTheDocument()
   })
 
   it('blocks in-app navigation when an editor has unsaved changes', async () => {

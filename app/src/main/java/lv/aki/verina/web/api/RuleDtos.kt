@@ -25,6 +25,21 @@ data class ActionDto(
 
 data class EnabledDto(@SerializedName("enabled") val enabled: Boolean? = null)
 
+data class TestRunRequestDto(
+    @SerializedName("rule") val rule: RuleDto,
+    @SerializedName("variables") val variables: Map<String, String>
+)
+
+data class TestRunActionResultDto(
+    @SerializedName("actionIndex") val actionIndex: Int,
+    @SerializedName("method") val method: String,
+    @SerializedName("requestUrl") val requestUrl: String,
+    @SerializedName("statusCode") val statusCode: Int,
+    @SerializedName("responseHeaders") val responseHeaders: Map<String, String>,
+    @SerializedName("responseBody") val responseBody: String,
+    @SerializedName("error") val error: String? = null
+)
+
 data class ApiErrorEnvelope(@SerializedName("error") val error: ApiError)
 
 data class ApiError(

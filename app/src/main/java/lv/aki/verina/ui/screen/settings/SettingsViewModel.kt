@@ -9,7 +9,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.combine
@@ -21,7 +20,6 @@ import kotlinx.coroutines.launch
 import lv.aki.verina.service.VerinaForegroundService
 import lv.aki.verina.web.service.NetworkAddressProvider
 import lv.aki.verina.web.service.WebControlPreferences
-import lv.aki.verina.web.service.WebControlService
 import lv.aki.verina.web.service.WebControlStatus
 import lv.aki.verina.web.service.WebControlStatusStore
 
@@ -48,13 +46,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     init {
         connectivityManager.registerDefaultNetworkCallback(networkCallback)
         viewModelScope.launch {
-            combine(webControlPreferences.enabled, WebControlStatusStore.status) { enabled, status ->
-                enabled to status
-            }.collect { (enabled, status) ->
+            combine(
+                webControlPreferences.eventMonitorEnabled,
+                webControlPreferences.enabled,
+                WebControlStatusStore.status
+            ) { eventEnabled, webEnabled, status -> Triple(eventEnabled, webEnabled, status) }
+                .collect { (eventEnabled, webEnabled, status) ->
                 _state.update {
                     it.copy(
-                        webControlEnabled = enabled,
-                        webControl = presentWebControl(enabled, status, NetworkAddressProvider.currentAddress())
+                        isServiceRunning = eventEnabled,
+                        webControlEnabled = webEnabled,
+                        webControl = presentWebControl(webEnabled, status, NetworkAddressProvider.currentAddress())
                     )
                 }
             }
@@ -86,7 +88,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager
             _state.update {
                 it.copy(
-                isServiceRunning = isServiceRunning(),
                     isBatteryOptimizationIgnored = pm.isIgnoringBatteryOptimizations(app.packageName),
                     webControl = presentWebControl(
                         it.webControlEnabled,
@@ -99,15 +100,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun toggleService(context: Context) {
-        val intent = Intent(context, VerinaForegroundService::class.java)
-        if (_state.value.isServiceRunning) {
-            context.stopService(intent)
-        } else {
-            ContextCompat.startForegroundService(context, intent)
-        }
         viewModelScope.launch {
-            kotlinx.coroutines.delay(500)
-            refresh()
+            webControlPreferences.setEventMonitorEnabled(!_state.value.isServiceRunning)
+            VerinaForegroundService.reconcile(context)
         }
     }
 
@@ -123,20 +118,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             if (enabled) WebControlStatusStore.update(WebControlStatus.Starting)
             webControlPreferences.setEnabled(enabled)
-            if (enabled) WebControlService.start(context) else WebControlService.stop(context)
+            VerinaForegroundService.reconcile(context)
         }
     }
 
     fun retryWebControl(context: Context) {
         WebControlStatusStore.update(WebControlStatus.Starting)
-        WebControlService.start(context)
-    }
-
-    private fun isServiceRunning(): Boolean {
-        val app = getApplication<Application>()
-        val manager = app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-        @Suppress("DEPRECATION")
-        return manager.getRunningServices(Int.MAX_VALUE)
-            .any { it.service.className == VerinaForegroundService::class.java.name }
+        VerinaForegroundService.reconcile(context)
     }
 }

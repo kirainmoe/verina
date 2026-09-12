@@ -32,12 +32,21 @@ describe('RuleEditor', () => {
 
     const name = screen.getByLabelText('规则名称')
     expect(name).toHaveValue('Old name')
+    expect(screen.queryByText('选择触发事件并配置规则名称。')).not.toBeInTheDocument()
+    expect(screen.queryByText('动作会按照列表顺序执行。')).not.toBeInTheDocument()
+    expect(document.querySelectorAll('.cm-editor')).toHaveLength(3)
     await userEvent.clear(name)
     await userEvent.type(name, 'New name')
     await userEvent.click(screen.getByRole('button', { name: '保存规则' }))
 
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(onSave.mock.calls[0][0]).toMatchObject({ name: 'New name', id: 4, createdAt: 100 })
+  })
+
+  it('offers test run for the current draft', async () => {
+    render(<RuleEditor initialRule={rule} onSave={vi.fn()} onCancel={vi.fn()} />)
+
+    expect(screen.getByRole('button', { name: '测试运行' })).toBeInTheDocument()
   })
 
   it('shows validation without submitting', async () => {

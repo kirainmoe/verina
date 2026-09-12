@@ -24,10 +24,7 @@ export function AppShell() {
         <div className="mt-auto hidden border-t border-stone-800 p-5 lg:block">
           <div className="flex items-center gap-3">
             <img src={logoUrl} alt="Verina Logo" className="size-12 rounded-full object-cover ring-1 ring-white/15" />
-            <div>
-              <div className="font-semibold tracking-wide">Verina</div>
-              <div className="mt-0.5 text-xs text-stone-400">局域网控制面板</div>
-            </div>
+            <div className="font-semibold tracking-wide">Verina</div>
           </div>
         </div>
       </aside>

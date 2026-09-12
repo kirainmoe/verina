@@ -9,7 +9,8 @@ import lv.aki.verina.web.http.RequestHandler
 class RuleApiHandler(
     private val store: RuleStore,
     private val codec: RuleJsonCodec = RuleJsonCodec(),
-    private val validator: RuleValidator = RuleValidator()
+    private val validator: RuleValidator = RuleValidator(),
+    private val testRunner: RuleTestRunner = WebhookRuleTestRunner()
 ) : RequestHandler {
     override suspend fun handle(request: HttpRequest): HttpResponse {
         if (!hasTrustedHost(request.headers["host"])) {
@@ -25,6 +26,22 @@ class RuleApiHandler(
     }
 
     private suspend fun route(request: HttpRequest): HttpResponse {
+        if (request.path == "/api/testrun") {
+            if (request.method != "POST") return methodNotAllowed("POST")
+            val payload = try {
+                codec.decodeTestRun(request.body.toString(Charsets.UTF_8))
+            } catch (error: TestRunPayloadException) {
+                return error(400, "validation_failed", "请检查测试数据", error.fields)
+            } catch (_: JsonParseException) {
+                return invalidJson()
+            }
+            val fields = validator.validate(payload.rule)
+            if (fields.isNotEmpty()) {
+                return error(400, "validation_failed", "请检查规则配置", fields)
+            }
+            return json(200, testRunner.run(payload.rule, payload.variables))
+        }
+
         if (request.path == "/api/rules") {
             return when (request.method) {
                 "GET" -> json(200, store.list())
